@@ -153,6 +153,32 @@ h3{font-weight:700}
 #dxl{position:fixed;inset:0;background:rgba(0,0,0,.6);z-index:30;display:flex;align-items:center;justify-content:center;padding:16px}#dxl[hidden]{display:none}
 #dxl form{background:var(--sf);border:1px solid var(--ln);border-radius:24px;padding:26px;display:grid;gap:14px;width:100%;max-width:380px}
 @media(max-width:700px){.w{padding:0 14px 48px}.dx-o{grid-template-columns:80px 1fr 70px}.dx-tip{flex:1 1 100%}}
+/* --- таблица компактна --- */
+.cmp{min-width:0}.cmp th,.cmp td{padding:5px 8px;font-size:13px}.cmp th{font-size:11px}.cmp th .sub{font-size:11px;text-transform:none;letter-spacing:0}
+/* --- плочки на имотите --- */
+.tiles{grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:16px}
+.tile.ut{border-radius:22px;padding:18px;gap:12px;position:relative;overflow:hidden;box-shadow:inset 0 4px 0 var(--ok)}
+.tile.ut.dbt{box-shadow:inset 0 4px 0 var(--bad)}
+.tile.ut:hover{transform:translateY(-2px);transition:transform .15s}
+.ut-h{display:flex;align-items:center;gap:12px}
+.ut-ic{width:48px;height:48px;border-radius:15px;display:grid;place-items:center;flex:none;background:color-mix(in srgb,var(--br) 16%,transparent);color:var(--br)}
+.ut-n{flex:1;min-width:0}.ut-n b{display:block;font-size:20px;line-height:1.1}.ut-n span{color:var(--mu);font-size:12px}
+.ut-f{text-align:right}.ut-f b{display:block;font-size:24px;font-weight:800;line-height:1}.ut-f small{color:var(--mu);font-size:11px}
+.ut-o{color:var(--tx);font-size:14px;line-height:1.35;min-height:2.7em}
+.ut-m{display:flex;gap:8px;flex-wrap:wrap}.ut-m span{font-size:12px;color:var(--mu);background:var(--sf2);border-radius:99px;padding:3px 10px}
+.ut-s{font-weight:700;font-size:14px;padding:8px 12px;border-radius:12px;background:color-mix(in srgb,var(--ok) 14%,transparent);color:var(--ok)}
+.tile.ut.dbt .ut-s{background:color-mix(in srgb,var(--bad) 14%,transparent);color:var(--bad)}
+/* --- печат: A4, плътни цветове, светла тема --- */
+@page{size:A4;margin:10mm}
+@media print{
+ :root[data-theme]{--bg:#fff;--sf:#fff;--sf2:#f1f2f5;--tx:#14151a;--mu:#555b65;--ln:#cfd3da;--br:#8a6500;--on:#fff;--bad:#c93636;--ok:#0f8a5f;--hero:#fff8e1;--c1:#a67c0a;--c2:#2f5fe0;--c3:#6a4fd6;--c4:#0f8a5f;--c5:#cf5520;--c6:#12868e;--c7:#6b717c;--c8:#c2447a;--c9:#5c9a20}
+ *{-webkit-print-color-adjust:exact!important;print-color-adjust:exact!important}
+ html,body{background:#fff!important;color:#14151a}
+ .top,.tools,#dxl{display:none!important}
+ .w{max-width:none;padding:0}
+ .box,.dx-card,.dx-k,.dx-hero{break-inside:avoid;box-shadow:none}
+ tr{break-inside:avoid}
+}
 </style>
 </head>
 <body>
@@ -230,7 +256,7 @@ receipts:{t:'Квитанции'},
 reports:{t:'Отчети'},
 backup:{t:'Архив'},
 debtors:{t:'Длъжници'},
-notices:{t:'Съобщения',f:[['date','Дата','date'],['title','Заглавие','text'],['text','Текст','textarea']],sort:'date',desc:1,add:'Запази съобщение'},
+notices:{t:'Съобщения',f:[['date','Дата','date'],['title','Заглавие','text'],['text','Текст','textarea'],['remind','Напомняне на дата (ще се прати имейл)','date'],['rto','Имейл за напомнянето (по избор; иначе до домоуправителя)','text']],sort:'date',desc:1,add:'Запази съобщение'},
 book:{t:'Домова книга',f:[['date','Дата','date'],['kind','Вид','select',[['Събрание','Събрание'],['Ремонт','Ремонт'],['Решение','Решение'],['Друго','Друго']]],['text','Описание','textarea']],sort:'date',desc:1,add:'Добави запис'},
 protocols:{t:'Протоколи',f:[['date','Дата на събранието','date'],['title','Заглавие','text'],['file','Файл (PDF, снимка)','file']],sort:'date',desc:1,add:'Качи протокол'}
 };
@@ -325,6 +351,7 @@ function cell(c,k,r){
   return p.length?`<details><summary>${E(own(r)||'Жители')} <span class="sub">${ad} възр.${kids?', '+kids+' дет.':''}${pets?', '+pets+' жив.':''}</span></summary>${p.map(x=>E(x.name)+' <span class="sub">'+E(x.role)+(x.phone?', '+E(x.phone):'')+(x.email?', '+E(x.email):'')+(x.note?', '+E(x.note):'')+'</span>').join('<br>')}</details>`:E(r.owner||'')}
  if(k==='file')return r.url?`<a href="${E(r.url)}" target="_blank" rel="noopener">${E(r.fname||'Отвори')}</a>`:'';
  if(k==='text')return E(r.text).replace(/\n/g,'<br>');
+ if(k==='remind')return r.remind?E(dfmt(r.remind))+(r.remSent===r.remind?' <span class="ok">✓ изпратено</span>':''):'';
  return E(r[k]);
 }
 function list(){
@@ -465,16 +492,18 @@ function budget(el){
  <div class="chips">${U.map(u=>`<label class="chip"><input type="checkbox" data-x="${u.id}" ${ex.includes(u.id)?'':'checked'}>${E(u.apt)}${eq&&!ex.includes(u.id)?`<input data-w="${u.id}" type="number" min="0" step="1" value="${wt(c,u)}" class="wi" aria-label="Дялове ${E(u.apt)}" title="Брой дялове">`:''}</label>`).join('')||'<span class="sub">Първо добавете апартаменти.</span>'}</div>
  ${eq?`<label style="display:inline-flex;flex-direction:row;align-items:center;gap:6px;margin-top:8px">Дялове без собственик (не се плащат от никого)<input data-f="xs" type="number" min="0" step="1" value="${E(+c.xs||0)}" style="width:70px"></label>`:''}
  <div style="margin-top:10px"><button class="g" data-q="all" style="margin:0">Всички</button><button class="g" data-q="apt">Само апартаментите</button><button class="g" data-q="none">Никой</button><button class="g" data-del="${c.id}" style="float:right">Изтрий</button></div></div>`}).join('');
- const body=rows.map(r=>`<tr><td>${E(r.u.apt)}<div class="sub">${E(own(r.u))}</div></td><td class="n">${+tp(r.u).toFixed(3)} %</td>${r.v.map(x=>`<td class="n">${fm(x)}</td>`).join('')}<td class="n"><b>${eur(r.t)}</b></td><td class="n"><b class="ok">${eur(r.r)}</b></td></tr>`).join('');
- const foot=`<tr><th>Общо</th><th class="n">${+rows.reduce((s,r)=>s+tp(r.u),0).toFixed(3)} %</th>${C.map((c,i)=>`<th class="n">${eur(rows.reduce((s,r)=>s+(r.v[i]||0),0))}</th>`).join('')}<th class="n">${eur(st)}</th><th class="n">${eur(sr)}</th></tr>`;
+ const pfy=String(+fy-1),pB=S.data.budget.filter(c=>bfy(c)===pfy),hasP=pB.length>0,PM=hasP?feeMap(pfy):{},PT=pB.reduce((s,c)=>s+(+c.amount||0),0),PS=Object.values(PM).reduce((s,x)=>s+x,0),pcm=Object.fromEntries(pB.map(c=>[(c.name||'').trim().toLowerCase(),+c.amount||0]));
+ const pc=(a,b)=>!(b>0)?'<span class="sub">—</span>':`<span class="${a>b+0.004?'bad':a<b-0.004?'ok':''}">${a>b+0.004?'+':''}${((a-b)/b*100).toFixed(1).replace('.',',')} %</span> <span class="sub">(${a>=b?'+':'−'}${eur(Math.abs(a-b))})</span>`;
+ const body=rows.map(r=>`<tr><td>${E(r.u.apt)}</td><td class="n">${+tp(r.u).toFixed(3)} %</td>${r.v.map(x=>`<td class="n">${fm(x)}</td>`).join('')}<td class="n"><b>${eur(r.t)}</b></td><td class="n"><b class="ok">${eur(r.r)}</b></td>${hasP?`<td class="n">${PM[r.u.id]?pc(r.r,PM[r.u.id]):'<span class="sub">—</span>'}</td>`:''}</tr>`).join('');
+ const foot=`<tr><th>Общо</th><th class="n">${+rows.reduce((s,r)=>s+tp(r.u),0).toFixed(3)} %</th>${C.map((c,i)=>`<th class="n">${eur(rows.reduce((s,r)=>s+(r.v[i]||0),0))}</th>`).join('')}<th class="n">${eur(st)}</th><th class="n">${eur(sr)}</th>${hasP?`<th class="n">${pc(sr,PS)}</th>`:''}</tr>`;
  const ytabs=`<div class="flt" style="margin:0 0 12px"><b>Финансова година</b>${fys.map(f=>`<button class="g" data-bfy="${f}" style="margin:0;${f===fy?'background:var(--br);color:var(--on);border-color:var(--br)':''}">${f}${f>cur?' (проект)':''}</button>`).join('')}</div>`;
  const ynote=(fy>cur?`<div class="note">Проект за ${fy}. Таксите от него влизат в сила от ${st0?mlab(st0):'началото на годината'}, след гласуване на Общото събрание.</div>`:fy<baseFy()?`<div class="note">Бюджет ${fy} – исторически, сумите са превалутирани от лева в евро. Не се ползва за плащанията в приложението.</div>`:'')+(!C.length&&prevC.length&&canEdit?`<p><button class="b" data-copy>Копирай бюджета от ${bfy(prevC[0])} в ${fy}</button></p>`:'');
- el.innerHTML=`${ytabs}${ynote}<div class="box"><div class="sum"><div>Финансова година<b>${E(fy)}</b>${st0?`<span class="sub">${mlab(st0)} – ${mlab(addM(st0,11))}</span>`:''}</div><div>Одобрен месечен бюджет<b>${eur(tot)}</b></div><div>Събрано със закръглените такси<b>${eur(sr)}</b><span class="sub">разлика ${dif>0?'+':''}${eur(dif)}</span></div></div>
+ el.innerHTML=`${ytabs}${ynote}<div class="box"><div class="sum"><div>Финансова година<b>${E(fy)}</b>${st0?`<span class="sub">${mlab(st0)} – ${mlab(addM(st0,11))}</span>`:''}</div><div>Одобрен месечен бюджет<b>${eur(tot)}</b></div><div>Събрано със закръглените такси<b>${eur(sr)}</b><span class="sub">разлика ${dif>0?'+':''}${eur(dif)}</span></div>${hasP&&PT>0?`<div>Промяна спрямо ${pfy}<b>${pc(tot,PT)}</b><span class="sub">${eur(PT)} → ${eur(tot)} на месец</span></div>`:''}</div>
  <label style="max-width:230px">Закръгляване на таксите<select id="rnd" ${canEdit?'':'disabled'}><option value="1">до цял евро</option><option value="0" ${rndOf(fy)==='0'?'selected':''}>без закръгляне</option></select></label></div>
  ${canEdit?`<div class="noprint"><h3>Категории</h3>${cards}<p><button class="g" data-add style="margin:0">+ Нова категория</button>${C.length?'':' <button class="b" data-seed>Зареди 7-те категории от примера</button>'}</p></div>`:''}
  ${Math.abs(st-tot)>0.01&&C.length&&U.length?'<div class="note">Част от бюджета не е разпределена: някоя категория няма включени обекти или идеални части.</div>':''}
  <h3>Разпределение по обекти</h3>
- ${U.length&&C.length?`<div class="tw"><table class="zb"><tr><th>Обект</th><th class="n">Ид. части</th>${C.map(c=>`<th class="n">${E(c.name)}<div class="sub">${eur(c.amount)} · ${c.mode==='equal'?'по равно':'ид. части'}</div></th>`).join('')}<th class="n">Общо</th><th class="n">Закръглено</th></tr>${body}${foot}</table></div><p class="noprint"><button class="g" onclick="print()">Принтирай</button></p>`:'<div class="empty">Добавете обекти и категории, за да се изчисли разпределението.</div>'}`;
+ ${U.length&&C.length?`<div class="tw"><table class="zb cmp"><tr><th>Обект</th><th class="n">Ид. части</th>${C.map(c=>`<th class="n">${E(c.name)}<div class="sub">${eur(c.amount)} · ${c.mode==='equal'?'по равно':'ид. части'}</div>${hasP&&pcm[(c.name||'').trim().toLowerCase()]!=null?`<div class="sub">${pc(+c.amount||0,pcm[(c.name||'').trim().toLowerCase()])}</div>`:''}</th>`).join('')}<th class="n">Общо</th><th class="n">Закръглено</th>${hasP?`<th class="n">Спрямо ${pfy}</th>`:''}</tr>${body}${foot}</table></div><p class="noprint"><button class="g" onclick="print()">Принтирай</button></p>`:'<div class="empty">Добавете обекти и категории, за да се изчисли разпределението.</div>'}`;
  el.onchange=async e=>{
   const b=e.target.closest('.bc');
   if(b){const c=C.find(x=>x.id===b.dataset.id)||{},o={...c};delete o.id;
@@ -628,7 +657,7 @@ function accHTML(){const a=accData(),ic={'Revolut':'card','Банка':'bank','�
  let so=false;try{so=localStorage.getItem('accOpen')==='1'}catch(e){}
  return `<div class="box"><div class="lb">${ico('bank',18)} Къде са парите (по сметки)</div><div class="accs">${a.rows.filter(x=>x.b||x.op||x.mv).map(x=>`<div class="acc"><span class="ic" style="background:${METHC[x.m]||'#5f6b7a'}">${ico(ic[x.m]||'card',18,'#fff')}</span><div><div class="sub">${E(x.m)}</div><b class="${x.b<0?'bad':''}">${eur(x.b)}</b></div></div>`).join('')}${a.nm?`<div class="acc"><span class="ic" style="background:#999">?</span><div><div class="sub">Без начин на плащане</div><b>${eur(a.nm)}</b></div></div>`:''}<div class="acc tot"><span class="ic" style="background:#1f2a30">${ico('cash',18,'#fff')}</span><div><div class="sub">Общо по сметки</div><b>${eur(a.sumB)}</b></div></div></div>
  ${!a.set?`<div class="note">Въведи началното салдо по сметки (към началото на финансовата ${E(baseFy())}), за да са верни сумите. Дотогава се показват само движенията от началото на годината.</div>`:Math.abs(diff)>0.005?`<div class="note bad">Сборът по сметки (${eur(a.sumB)}) се различава от общата наличност (${eur(a.av.tot)}) с ${eur(diff)}. Провери началните салда по сметки – общото начално салдо по категории е ${eur(a.openCfg)}.</div>`:`<div class="sub ok">✓ Сборът по сметки съвпада с общата наличност.</div>`}
- <details id="accset" ${so?'open':''}><summary class="sub">Начално салдо по сметки ${canEdit?'(промени)':''}</summary><div class="flt">${a.rows.map(x=>`<label style="display:grid;gap:3px;font-size:13px">${E(x.m)}<input type="number" step="0.01" data-acc="${E(x.m)}" value="${x.op?x.op.toFixed(2):''}" ${canEdit?'':'disabled'} style="width:130px;text-align:right"></label>`).join('')}<span class="sub">Сума: <b>${eur(a.openSum)}</b> · по категории: <b>${eur(a.openCfg)}</b></span></div></details></div>`}
+ <details id="accset" ${so?'open':''}><summary class="sub">Начално салдо по сметки ${canEdit?'(промени)':''}</summary><div class="flt">${a.rows.map(x=>`<label style="display:grid;gap:3px;font-size:13px">${E(x.m)}<input type="number" step="0.01" data-acc="${E(x.m)}" value="${x.op?x.op.toFixed(2):''}" ${canEdit?'':'disabled'} style="width:130px;text-align:right"></label>`).join('')}<div style="flex-basis:100%;margin-top:6px"><b>Или въведи реалното салдо сега</b> <span class="sub">(началното се изчислява автоматично)</span></div>${a.rows.map(x=>`<label style="display:grid;gap:3px;font-size:13px">${E(x.m)} – сега<input type="number" step="0.01" data-real="${E(x.m)}" placeholder="${x.b.toFixed(2)}" ${canEdit?'':'disabled'} style="width:130px;text-align:right"></label>`).join('')}<span class="sub">Сума: <b>${eur(a.openSum)}</b> · по категории: <b>${eur(a.openCfg)}</b></span></div></details></div>`}
 /* ---- категории (динамични) ---- */
 function catSetHTML(){const L=catList(),use={};S.data.ledger.forEach(r=>use[r.cat]=(use[r.cat]||0)+1);const bn=[...new Set(S.data.budget.map(c=>c.name))];
  let so=false;try{so=localStorage.getItem('catsOpen')==='1'}catch(e){}
@@ -670,7 +699,7 @@ function unitsTab(el){
  if(S.uv&&!u)S.uv=null;
  const top=`<div class="box"><div class="flt" style="margin:0"><select id="usel" style="min-width:260px;max-width:420px"><option value="">— всички имоти —</option>${U.map(x=>`<option value="${x.id}" ${x.id===S.uv?'selected':''}>${E(x.apt)}${own(x)?' – '+E(own(x)):''}</option>`).join('')}</select>${canEdit?'<button class="b" data-uadd>+ Добави имот</button>':''}<span class="sub">Обекти: ${U.length} · Ид. части: <b>${+sp.toFixed(4)} %</b>${U.length&&Math.abs(sp-100)>0.01?' <span class="bad">(трябва да са 100 %)</span>':' ✓'}</span></div></div>`;
  if(!u){
-  el.innerHTML=top+(U.length?`<div class="tiles">${U.map(x=>{const s=unitStat(x),pp=ppl(x);return `<button class="tile" data-uv="${x.id}"><div class="tt"><b>${E(x.apt)}</b><span class="badge">${kindOf(x)}</span></div><div class="sub">${E(own(x)||'—')}</div><div class="tf">${eur(fm[x.id]||0)} / мес. · ${+tp(x).toFixed(3)} %${pp.length?' · '+pp.length+' жив.':''}</div><div class="${s.n?'bad':'ok'}">${s.n?'Дължи '+eur(s.d)+' ('+s.n+' м.)':s.last?'Платено до '+mlab(s.last):'—'}</div></button>`}).join('')}</div>`:'<div class="empty">Още няма имоти.</div>');
+  el.innerHTML=top+(U.length?`<div class="tiles">${U.map(x=>{const s=unitStat(x),pp=ppl(x);return `<button class="tile ut ${s.n?'dbt':'okt'}" data-uv="${x.id}"><div class="ut-h"><span class="ut-ic">${ico(kindOf(x)==='Апартамент'?'home':'bank',24)}</span><div class="ut-n"><b>${E(x.apt)}</b><span>${E(kindOf(x))}</span></div><div class="ut-f"><b>${eur(fm[x.id]||0).replace(' €','')}</b><small>€ / мес.</small></div></div><div class="ut-o">${E(own(x)||'—')}</div><div class="ut-m"><span>${+tp(x).toFixed(3)} % ид. части</span>${pp.length?`<span>${pp.length} жив.</span>`:''}</div><div class="ut-s">${s.n?'Дължи '+eur(s.d)+' · '+s.n+' м.':s.last?'Платено до '+mlab(s.last):'—'}</div></button>`}).join('')}</div>`:'<div class="empty">Още няма имоти.</div>');
  }else el.innerHTML=top+dossier(u);
  const us=$('#usel');if(us)us.onchange=()=>{S.uv=us.value||null;list()};
  const uf=$('#ufy');if(uf)uf.onchange=()=>{S.ufy=uf.value;list()};
@@ -757,6 +786,7 @@ const IMG_P='data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAYEBAUEBAYF
 const MNF=['Януари','Февруари','Март','Април','Май','Юни','Юли','Август','Септември','Октомври','Ноември','Декември'];
 const mfull=m=>MNF[+m.slice(5)-1]+' '+m.slice(0,4);
 const dlong=d=>{if(!d)return '';const [y,m,dd]=d.split('-');return dd+' '+MNF[+m-1].toLowerCase()+' '+y+' г.'};
+const payerDef=id=>(S.cfg.payers||{})[id]||shortName(S.data.units.find(x=>x.id===id)||{});
 const shortName=u=>{const p=ppl(u).find(isOwn)||ppl(u)[0];if(!p)return '';const w=p.name.trim().split(/\s+/);return w.length>2?w[0]+' '+w[w.length-1]:p.name};
 const emailsOf=u=>[...new Set(ppl(u).map(p=>(p.email||'').trim()).filter(Boolean))];
 const ADDR=()=>S.cfg.addr||'гр.София, район Възраждане, ул. Зайчар 124';
@@ -889,6 +919,7 @@ function sendDlg(m,r){
  const to=emailsOf(m.u).join(', '),subj=`Квитанция за плащане за месец ${m.period} – ${m.u.apt}`;
  modal(`<div class="mh"><b>${ico('mail',20)} Изпращане на квитанция ${E(m.no||'')}</b><button class="g" data-x style="margin-left:auto">✕</button></div>
  <form id="sf" class="sf"><label>До (имейли, разделени със запетая)<input name="to" value="${E(to)}"></label><label>Тема<input name="subj" value="${E(subj)}"></label><label>Текст<textarea name="body" rows="9">${E(mailBody(m))}</textarea></label>
+ <label class="chip" style="display:inline-flex"><input type="checkbox" name="draft">Само чернова в Gmail (не изпращай)</label>
  <label class="chip" style="display:inline-flex"><input type="checkbox" name="sig" checked>Запомни подписа (последните редове след „Благодарим…“)</label>
  <div class="note" style="margin:0">${ico('clip',16)} Прикачва се PDF файл „${E(rcFile(m))}“.</div>
  <div class="acts"><button class="b" type="submit">${ico('mail',18,'#fff')} Изпрати с Gmail</button><button class="g" type="button" id="sback" style="margin:0">← Назад</button><span id="smsg" class="sub"></span></div></form>`);
@@ -903,9 +934,9 @@ function sendDlg(m,r){
   try{const blob=await htmlPDF(rcH(m),RC2CSS,794,{fit:true}),name=rcFile(m);let fa=false;try{fa=!!(await mcp.listTools()).fileArgs}catch(e){}
    let content;if(fa)content={$file:{data:blob,name,type:'application/pdf'}};else{if(blob.size>700000)throw{code:'too_big'};content=await new Promise(res=>{const fr=new FileReader();fr.onload=()=>res(String(fr.result).split(',')[1]);fr.readAsDataURL(blob)})}
    msg.textContent='Изпращам…';
-   await mcp.callTool('Gmail','send_message',{to:toL,subject:F('subj').value,body:F('body').value,attachments:[{content,filename:name,mimeType:'application/pdf'}]});
-   msg.innerHTML='<b class="ok">Изпратено ✓</b>';
-   if(r&&canEdit){const o={...r};delete o.id;o.sentAt=new Date().toISOString();o.sentTo=toL.join(', ');await save('ledger',r.id,o)}
+   await mcp.callTool('Gmail','send_message',{to:toL,subject:F('subj').value,body:F('body').value,draftOnly:F('draft').checked,attachments:[{content,filename:name,mimeType:'application/pdf'}]});
+   msg.innerHTML=F('draft').checked?'<b class="ok">Запазено като чернова в Gmail ✓</b>':'<b class="ok">Изпратено ✓</b>';
+   if(r&&canEdit&&!F('draft').checked){const o={...r};delete o.id;o.sentAt=new Date().toISOString();o.sentTo=toL.join(', ');await save('ledger',r.id,o)}
   }catch(e){btn.disabled=false;const c=e&&e.code;
    msg.textContent=c==='server_not_connected'?'Gmail не е свързан. Добави Gmail в claude.ai → Настройки → Конектори.':c==='needs_reauth'?'Gmail изисква повторно свързване (claude.ai → Настройки → Конектори).':c==='approval_required'||c==='not_in_manifest'||c==='consent_required'?'Нужно е разрешение за Gmail. Натисни „Изпрати“ отново и разреши достъпа.':c==='too_big'?'Файлът е твърде голям за изпращане оттук – изтегли го и го изпрати ръчно.':c==='server_unavailable'||c==='upstream_error'?'Gmail не отговори. Провери в „Изпратени“ дали писмото е тръгнало, преди да опиташ пак.':c==='tool_error'?'Gmail отказа: '+(e.message||''):'Не можах да изпратя ('+(c||'грешка')+').'}};
 }
@@ -913,7 +944,7 @@ function sendDlg(m,r){
 function openGen(o){
  const U=[...S.data.units].sort(cmpApt),G={unit:o.unit||(U[0]&&U[0].id)||'',months:[...(o.months||[])],method:'Revolut',date:today(),no:nextRcpt(),cat:FEE,note:'',save:true,amtEdited:false,amount:0,payer:''};
  const u0=()=>S.data.units.find(x=>x.id===G.unit)||{apt:'',id:''};
- G.payer=shortName(u0());
+ G.payer=payerDef(G.unit);
  let fyv=fyOfMonth(G.months[0]||curM());
  const ff=feeFn(),calc=()=>{if(!G.amtEdited&&G.cat===FEE)G.amount=Math.round(G.months.reduce((s,m)=>s+ff(G.unit,m),0)*100)/100};
  const render=()=>{calc();const u=u0(),base=baseFy(),fk=addM(S.cfg.since||'2026-02',12*(Math.max(+fyv,+base)-+base)),ms=[...Array(12)].map((_,i)=>addM(fk,i)),pm=(S.data.pay.find(d=>d.id===G.unit)||{}).months||{};
@@ -935,7 +966,7 @@ function openGen(o){
   const f=$('#gf'),F=n=>f.elements.namedItem(n);
   f.oninput=e=>{const n=e.target.name;if(n==='amount'){G.amount=+e.target.value||0;G.amtEdited=true}else if(n==='payer')G.payer=e.target.value;else if(n==='date')G.date=e.target.value;else if(n==='no')G.no=e.target.value;else if(n==='note')G.note=e.target.value;else return;
    const p=$('#modal .scal');if(p){window.__rcm=rcModel({...G});p.innerHTML=rcH(window.__rcm);fitPrev()}};
-  f.onchange=e=>{const n=e.target.name;if(n==='unit'){G.unit=e.target.value;G.payer=shortName(u0());G.months=[];G.amtEdited=false;render()}else if(n==='cat'){G.cat=e.target.value;G.amtEdited=G.cat!==FEE;if(G.cat!==FEE)G.amount=0;render()}else if(n==='save'){G.save=e.target.checked;render()}};
+  f.onchange=e=>{const n=e.target.name;if(n==='payer'){S.cfg.payers={...(S.cfg.payers||{}),[G.unit]:e.target.value.trim()};if(canEdit)saveCfg()}else if(n==='unit'){G.unit=e.target.value;G.payer=payerDef(G.unit);G.months=[];G.amtEdited=false;render()}else if(n==='cat'){G.cat=e.target.value;G.amtEdited=G.cat!==FEE;if(G.cat!==FEE)G.amount=0;render()}else if(n==='save'){G.save=e.target.checked;render()}};
   f.onclick=e=>{const b=e.target.closest('button');if(!b||b.type==='submit')return;const d=b.dataset;
    if(d.mm){const i=G.months.indexOf(d.mm);i<0?G.months.push(d.mm):G.months.splice(i,1);G.months.sort();G.amtEdited=false;render()}
    else if(d.fy){fyv=String(Math.max(+baseFy(),+fyv+(+d.fy)));render()}else if(d.pm2){G.method=d.pm2;render()}};
@@ -1207,6 +1238,8 @@ function dashTab(el){
  /* съобщения */
  const nt=[...D.notices].sort((a,b)=>(b.date||'').localeCompare(a.date||'')).slice(0,3);
  const nts=nt.length?`<div class="dx-card"><h2>Съобщения</h2><div class="dx-nt">${nt.map(n=>`<div><small>${E(dfmt(n.date))}</small><b>${E(n.title)}</b>${E(n.text)}</div>`).join('')}</div></div>`:'';
+ const rms=isA?D.notices.filter(n=>n.remind).sort((x,y)=>x.remind.localeCompare(y.remind)).slice(0,5):[];
+ const rmc=rms.length?`<div class="dx-card"><h2>Напомняния</h2><div class="dx-nt">${rms.map(n=>`<div><small>${E(dfmt(n.remind))}${n.remSent===n.remind?' · ✓ изпратено':n.remind<=today()?' · очаква изпращане':''}</small><b>${E(n.title)}</b>${E(n.text)}</div>`).join('')}</div></div>`:'';
  const err=window.DM_ERR?`<div class="note bad">Няма връзка със сървъра: ${E(window.DM_ERR)}</div>`:'';
  el.innerHTML=`${err}<div class="dx">
  <div class="dx-row"><div class="dx-hero"><div class="dx-hl"><span class="dx-ic">${dxs(DXI.wallet,'var(--c1)',30)}</span>Налична сума в касата</div>
@@ -1221,7 +1254,7 @@ function dashTab(el){
   <div class="dx-card" style="flex:1 1 340px"><div><h2>Разходи по категории</h2><p class="sub">Фин. година ${fy}</p></div>
   <div class="dx-dn"><svg width="200" height="200" viewBox="0 0 200 200" role="img" aria-label="Разходи по категории"><g transform="rotate(-90 100 100)">${circ}</g></svg><div class="dx-dc"><small id="dxd-n">${E(cs.n)}</small><b id="dxd-v">${dxm(cs.v)}</b><small id="dxd-p">${cs.p}%</small></div></div>
   <div class="dx-leg">${leg||'<div class="empty">Още няма разходи.</div>'}</div></div></div>
- ${accs}${obj}${nts}</div>`;
+ ${accs}${rmc}${obj}${nts}</div>`;
 }
 document.addEventListener('mouseover',e=>{const s=e.target.closest('[data-dxs]');if(s)dxSeg(+s.dataset.dxs);const m=e.target.closest('[data-dxm]');if(m)dxTip(m)});
 document.addEventListener('click',e=>{const s=e.target.closest('[data-dxs]');if(s)dxSeg(+s.dataset.dxs);const m=e.target.closest('[data-dxm]');if(m)dxTip(m);
@@ -1247,6 +1280,13 @@ if(window.DM_ROLE==='public'){const i=RPV.findIndex(x=>x[0]==='part');if(i>=0)RP
   $('#dxf').onsubmit=async e=>{e.preventDefault();const m=$('#dxm');m.textContent='Проверявам…';try{await window.DM_login($('#dxp').value)}catch(x){m.textContent=x.message||'Грешка'}};
   $('#dxx').onclick=()=>{$('#dxl').hidden=true}}
 })();
+/* ---- печат: мащабиране на широките таблици до A4 ---- */
+window.addEventListener('beforeprint',()=>{const PW=700;document.querySelectorAll('#list .tw').forEach(w=>{const t=w.firstElementChild;if(!t)return;const sw=t.scrollWidth;if(sw>PW){w.dataset.pz='1';w.style.zoom=(PW/sw).toFixed(3);w.style.overflow='visible'}})});
+window.addEventListener('afterprint',()=>{document.querySelectorAll('[data-pz]').forEach(w=>{w.style.zoom='';w.style.overflow='';delete w.dataset.pz})});
+/* ---- реално салдо по сметка → изчислява началното ---- */
+document.addEventListener('change',e=>{const m=e.target.dataset&&e.target.dataset.real;if(m===undefined||!canEdit||e.target.value==='')return;
+ const r=accData().rows.find(x=>x.m===m);if(!r)return;const v=Math.round((+e.target.value||0)*100)/100;
+ S.cfg.openM={...(S.cfg.openM||{}),[m]:Math.round((v-r.mv)*100)/100};try{localStorage.setItem('accOpen','1')}catch(x){}saveCfg();list()},true);
 
 if(window.DM_ROLE==='public'&&!TABS_PUBLIC.includes(S.tab))S.tab='dash';
 nav();form();list();status();boot();
